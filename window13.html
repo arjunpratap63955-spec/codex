@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Window 13</title>
+  <style>
+    :root {
+      --bg1: #0f1221;
+      --bg2: #1a1f3b;
+      --accent: #4cc9f0;
+      --accent2: #4895ef;
+      --text: #f6f8ff;
+      --muted: #a9b3d1;
+      --panel: rgba(19, 23, 43, 0.75);
+      --panel-2: rgba(27, 34, 63, 0.9);
+      --danger: #ff5d73;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --shadow: 0 16px 40px rgba(0,0,0,.35);
+      --radius: 14px;
+      --glass: blur(16px) saturate(150%);
+    }
+
+    body.light {
+      --bg1: #dbe7ff;
+      --bg2: #b8d0ff;
+      --accent: #4361ee;
+      --accent2: #3a0ca3;
+      --text: #0b1530;
+      --muted: #30406d;
+      --panel: rgba(255, 255, 255, 0.67);
+      --panel-2: rgba(255, 255, 255, 0.9);
+      --shadow: 0 14px 32px rgba(34, 56, 101, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; font-family: Inter, Segoe UI, system-ui, sans-serif; color: var(--text); }
+
+    body {
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 10% 20%, rgba(76, 201, 240, 0.25), transparent 30%),
+        radial-gradient(circle at 80% 10%, rgba(72, 149, 239, 0.3), transparent 35%),
+        radial-gradient(circle at 50% 90%, rgba(67, 97, 238, 0.18), transparent 40%),
+        linear-gradient(140deg, var(--bg1), var(--bg2));
+    }
+
+    #desktop {
+      position: relative;
+      width: 100%;
+      height: calc(100% - 56px);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, 84px);
+      gap: 16px;
+      align-content: start;
+      user-select: none;
+    }
+
+    .desktop-icon {
+      width: 84px;
+      text-align: center;
+      cursor: pointer;
+      border-radius: 10px;
+      padding: 6px;
+      transition: .2s;
+    }
+    .desktop-icon:hover { background: rgba(255,255,255,.12); }
+    .desktop-icon .emoji {
+      font-size: 30px;
+      display: block;
+      margin-bottom: 4px;
+      text-shadow: 0 4px 10px rgba(0,0,0,.3);
+    }
+    .desktop-icon span { font-size: 12px; color: var(--text); display:block; }
+
+    #taskbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 56px;
+      backdrop-filter: var(--glass);
+      background: linear-gradient(90deg, rgba(17,21,40,.75), rgba(22,28,54,.75));
+      border-top: 1px solid rgba(255,255,255,.14);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      z-index: 5000;
+    }
+
+    .start-btn, .tb-icon, .quick-btn {
+      border: none;
+      border-radius: 10px;
+      color: var(--text);
+      background: rgba(255,255,255,.08);
+      height: 38px;
+      min-width: 38px;
+      padding: 0 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: .2s;
+    }
+    .start-btn:hover, .tb-icon:hover, .quick-btn:hover { background: rgba(255,255,255,.18); }
+
+    .task-items {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+
+    .tb-icon.active {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      font-weight: 600;
+    }
+
+    .system-tray {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #clock {
+      background: rgba(255,255,255,.08);
+      border-radius: 10px;
+      padding: 6px 10px;
+      min-width: 86px;
+      text-align: center;
+      color: var(--text);
+    }
+
+    .window {
+      position: absolute;
+      width: 440px;
+      min-width: 280px;
+      min-height: 180px;
+      background: var(--panel);
+      backdrop-filter: var(--glass);
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      resize: both;
+      z-index: 20;
+    }
+
+    .window.maximized {
+      left: 8px !important;
+      top: 8px !important;
+      width: calc(100% - 16px) !important;
+      height: calc(100% - 72px) !important;
+      resize: none;
+      border-radius: 10px;
+    }
+
+    .titlebar {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      background: rgba(255,255,255,.08);
+      border-bottom: 1px solid rgba(255,255,255,.15);
+      cursor: move;
+      flex-shrink: 0;
+    }
+    .titlebar h3 { margin: 0; font-size: 14px; font-weight: 600; }
+
+    .win-controls { display:flex; gap:6px; }
+    .win-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      color: var(--text);
+      background: rgba(255,255,255,.1);
+    }
+    .win-btn.close:hover { background: var(--danger); }
+    .win-btn:hover { background: rgba(255,255,255,.2); }
+
+    .content {
+      padding: 12px;
+      overflow: auto;
+      flex: 1;
+    }
+
+    .start-menu {
+      position: fixed;
+      left: 10px;
+      bottom: 64px;
+      width: 360px;
+      max-height: 70vh;
+      background: var(--panel-2);
+      backdrop-filter: var(--glass);
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 12px;
+      z-index: 5500;
+      display: none;
+      overflow: auto;
+    }
+
+    .start-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .app-card {
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.08);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 60px;
+      transition: .2s;
+    }
+    .app-card:hover { transform: translateY(-2px); background: rgba(255,255,255,.18); }
+
+    .pill {
+      border-radius: 999px;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.2);
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    input, textarea, select {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.25);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      padding: 8px 10px;
+      outline: none;
+      font: inherit;
+    }
+
+    .row { display:flex; gap:8px; }
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      color: white;
+      font-weight: 600;
+    }
+
+    .kpi {
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .terminal {
+      background: #0b1020;
+      color: #d1ffe4;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.16);
+      padding: 10px;
+      height: 230px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+
+    canvas { border-radius: 10px; border:1px solid rgba(255,255,255,.2); background: white; }
+
+    .file-list div {
+      padding: 6px 8px;
+      border-radius: 8px;
+      margin-bottom: 4px;
+      background: rgba(255,255,255,.08);
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .window { width: calc(100% - 24px); left: 12px !important; }
+      .start-menu { width: calc(100% - 20px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="desktop"></div>
+
+  <div class="start-menu" id="startMenu">
+    <div class="row" style="margin-bottom:10px;align-items:center;">
+      <span class="pill">Window 13</span>
+      <input id="searchApps" placeholder="Search apps..." />
+    </div>
+    <div class="start-grid" id="startGrid"></div>
+  </div>
+
+  <div id="taskbar">
+    <button class="start-btn" id="startBtn">⊞ Start</button>
+    <button class="quick-btn" id="showDesktop">🪟</button>
+    <div class="task-items" id="taskItems"></div>
+    <div class="system-tray">
+      <button class="quick-btn" id="themeBtn">🌓</button>
+      <button class="quick-btn" id="notifyBtn">🔔</button>
+      <div id="clock">--:--</div>
+    </div>
+  </div>
+
+  <script>
+    const desktop = document.getElementById('desktop');
+    const taskItems = document.getElementById('taskItems');
+    const startMenu = document.getElementById('startMenu');
+    const startGrid = document.getElementById('startGrid');
+    const searchApps = document.getElementById('searchApps');
+    const state = {
+      z: 20,
+      windows: {},
+      tasks: {},
+      files: JSON.parse(localStorage.getItem('w13_files') || '[]'),
+      notes: localStorage.getItem('w13_notes') || 'Welcome to Window 13!\n- Multi-window desktop\n- Start menu\n- Paint, terminal, calculator, weather, and more',
+      todos: JSON.parse(localStorage.getItem('w13_todos') || '[{"task":"Try every app","done":false}]'),
+      theme: localStorage.getItem('w13_theme') || 'dark'
+    };
+
+    if (state.theme === 'light') document.body.classList.add('light');
+
+    const apps = [
+      { id:'about', icon:'🧠', name:'About', desktop:true, run: openAbout },
+      { id:'calc', icon:'🧮', name:'Calculator', desktop:true, run: openCalc },
+      { id:'notes', icon:'📝', name:'Notes', desktop:true, run: openNotes },
+      { id:'paint', icon:'🎨', name:'Paint', desktop:true, run: openPaint },
+      { id:'terminal', icon:'💻', name:'Terminal', desktop:true, run: openTerminal },
+      { id:'files', icon:'📁', name:'Files', desktop:true, run: openFiles },
+      { id:'todo', icon:'✅', name:'To-Do', desktop:true, run: openTodo },
+      { id:'weather', icon:'🌤️', name:'Weather', desktop:false, run: openWeather },
+      { id:'music', icon:'🎵', name:'Music', desktop:false, run: openMusic },
+      { id:'timer', icon:'⏱️', name:'Timer', desktop:false, run: openTimer },
+      { id:'sys', icon:'📊', name:'System Monitor', desktop:false, run: openSystem },
+      { id:'camera', icon:'📷', name:'Camera FX', desktop:false, run: openCamera },
+    ];
+
+    function init() {
+      renderDesktopIcons();
+      renderStartMenu();
+      bindGlobalEvents();
+      updateClock();
+      setInterval(updateClock, 1000);
+      notify('Welcome to Window 13', 'A playful single-file desktop OS experience.');
+      openAbout();
+    }
+
+    function renderDesktopIcons() {
+      desktop.innerHTML = '';
+      apps.filter(a => a.desktop).forEach(app => {
+        const div = document.createElement('div');
+        div.className = 'desktop-icon';
+        div.innerHTML = `<span class="emoji">${app.icon}</span><span>${app.name}</span>`;
+        div.ondblclick = () => app.run();
+        desktop.appendChild(div);
+      });
+    }
+
+    function renderStartMenu(filter='') {
+      const q = filter.toLowerCase();
+      const list = apps.filter(a => a.name.toLowerCase().includes(q));
+      startGrid.innerHTML = '';
+      list.forEach(app => {
+        const card = document.createElement('div');
+        card.className = 'app-card';
+        card.innerHTML = `<div style="font-size:22px">${app.icon}</div><div>${app.name}</div>`;
+        card.onclick = () => { app.run(); startMenu.style.display = 'none'; };
+        startGrid.appendChild(card);
+      });
+    }
+
+    function bindGlobalEvents() {
+      document.getElementById('startBtn').onclick = () => {
+        startMenu.style.display = startMenu.style.display === 'block' ? 'none' : 'block';
+        if (startMenu.style.display === 'block') searchApps.focus();
+      };
+      searchApps.oninput = e => renderStartMenu(e.target.value);
+      document.getElementById('showDesktop').onclick = () => {
+        Object.values(state.windows).forEach(w => w.el.style.display = 'none');
+      };
+      document.getElementById('themeBtn').onclick = () => {
+        document.body.classList.toggle('light');
+        state.theme = document.body.classList.contains('light') ? 'light' : 'dark';
+        localStorage.setItem('w13_theme', state.theme);
+      };
+      document.getElementById('notifyBtn').onclick = () => notify('System', 'No new critical notifications.');
+      document.body.addEventListener('click', (e) => {
+        if (!startMenu.contains(e.target) && e.target.id !== 'startBtn') startMenu.style.display = 'none';
+      });
+    }
+
+    function updateClock() {
+      const d = new Date();
+      const time = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      const day = d.toLocaleDateString([], {month:'short', day:'numeric'});
+      document.getElementById('clock').textContent = `${time} · ${day}`;
+    }
+
+    function createWindow(id, title, contentHTML, opts={}) {
+      if (state.windows[id]) {
+        state.windows[id].el.style.display = 'flex';
+        focusWindow(state.windows[id].el);
+        return state.windows[id].el.querySelector('.content');
+      }
+
+      const win = document.createElement('div');
+      win.className = 'window';
+      win.style.left = (40 + Object.keys(state.windows).length * 22) + 'px';
+      win.style.top = (48 + Object.keys(state.windows).length * 18) + 'px';
+      win.style.width = (opts.width || 440) + 'px';
+      win.style.height = (opts.height || 320) + 'px';
+      win.dataset.id = id;
+
+      win.innerHTML = `
+        <div class="titlebar">
+          <h3>${title}</h3>
+          <div class="win-controls">
+            <button class="win-btn min">—</button>
+            <button class="win-btn max">□</button>
+            <button class="win-btn close">✕</button>
+          </div>
+        </div>
+        <div class="content">${contentHTML}</div>
+      `;
+      desktop.appendChild(win);
+      focusWindow(win);
+
+      const content = win.querySelector('.content');
+      makeDraggable(win, win.querySelector('.titlebar'));
+
+      const tb = document.createElement('button');
+      tb.className = 'tb-icon active';
+      tb.textContent = title;
+      tb.onclick = () => {
+        if (win.style.display === 'none') win.style.display = 'flex';
+        focusWindow(win);
+      };
+      taskItems.appendChild(tb);
+
+      win.querySelector('.close').onclick = () => {
+        win.remove();
+        tb.remove();
+        delete state.windows[id];
+      };
+      win.querySelector('.min').onclick = () => win.style.display = 'none';
+      win.querySelector('.max').onclick = () => win.classList.toggle('maximized');
+      win.onmousedown = () => focusWindow(win);
+
+      state.windows[id] = { el: win, tb };
+      return content;
+    }
+
+    function focusWindow(win) {
+      state.z += 1;
+      win.style.zIndex = state.z;
+      Object.values(state.windows).forEach(w => w.tb.classList.remove('active'));
+      const id = win.dataset.id;
+      if (state.windows[id]) state.windows[id].tb.classList.add('active');
+    }
+
+    function makeDraggable(win, handle) {
+      let drag = false, ox = 0, oy = 0;
+      handle.addEventListener('mousedown', (e) => {
+        if (win.classList.contains('maximized')) return;
+        drag = true;
+        ox = e.clientX - win.offsetLeft;
+        oy = e.clientY - win.offsetTop;
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (!drag) return;
+        win.style.left = Math.max(0, e.clientX - ox) + 'px';
+        win.style.top = Math.max(0, e.clientY - oy) + 'px';
+      });
+      document.addEventListener('mouseup', () => drag = false);
+    }
+
+    function notify(title, msg) {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'granted') new Notification(title, { body: msg });
+      else if (Notification.permission !== 'denied') Notification.requestPermission();
+    }
+
+    function openAbout() {
+      createWindow('about', 'About Window 13', `
+        <div class="kpi"><b>Window 13</b> is a single HTML file with a mini desktop OS style UI.</div>
+        <div class="grid2" style="margin-top:8px;">
+          <div class="kpi">✅ Multi-window + draggable + resizable</div>
+          <div class="kpi">✅ Start menu + search</div>
+          <div class="kpi">✅ Taskbar + clock + theme switch</div>
+          <div class="kpi">✅ LocalStorage notes/todos/files</div>
+          <div class="kpi">✅ Mini apps: paint, terminal, calc, etc.</div>
+          <div class="kpi">✅ Notification API + desktop effects</div>
+        </div>
+        <p style="color:var(--muted);font-size:12px">Tip: Double-click desktop icons or use Start menu.</p>
+      `, { width: 520, height: 340 });
+    }
+
+    function openCalc() {
+      const c = createWindow('calc', 'Calculator', `
+        <input id="calcExpr" placeholder="e.g. (2+2)*5" />
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="calcRun">Calculate</button>
+          <button class="btn" id="calcClear">Clear</button>
+        </div>
+        <div class="kpi" style="margin-top:8px;">Result: <b id="calcOut">0</b></div>
+      `, { width: 360, height: 250 });
+      c.querySelector('#calcRun').onclick = () => {
+        const expr = c.querySelector('#calcExpr').value;
+        try {
+          const result = Function(`"use strict"; return (${expr})`)();
+          c.querySelector('#calcOut').textContent = result;
+        } catch {
+          c.querySelector('#calcOut').textContent = 'Invalid expression';
+        }
+      };
+      c.querySelector('#calcClear').onclick = () => {
+        c.querySelector('#calcExpr').value = '';
+        c.querySelector('#calcOut').textContent = '0';
+      };
+    }
+
+    function openNotes() {
+      const c = createWindow('notes', 'Notes', `
+        <textarea id="notesArea" style="height:190px">${state.notes}</textarea>
+        <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center;">
+          <span class="pill">Auto-saved locally</span>
+          <button class="btn" id="notesSave">Save</button>
+        </div>
+      `, { width: 480, height: 330 });
+      const area = c.querySelector('#notesArea');
+      const save = () => {
+        state.notes = area.value;
+        localStorage.setItem('w13_notes', state.notes);
+      };
+      area.oninput = save;
+      c.querySelector('#notesSave').onclick = () => { save(); notify('Notes', 'Saved locally.'); };
+    }
+
+    function openPaint() {
+      const c = createWindow('paint', 'Paint', `
+        <div class="row" style="margin-bottom:8px;">
+          <input type="color" id="paintColor" value="#1d4ed8" style="max-width:80px" />
+          <input type="range" id="paintSize" min="1" max="20" value="4" />
+          <button class="btn" id="paintClear">Clear</button>
+          <button class="btn" id="paintSave">Save PNG</button>
+        </div>
+        <canvas id="paintCanvas" width="700" height="380"></canvas>
+      `, { width: 760, height: 520 });
+
+      const canvas = c.querySelector('#paintCanvas');
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      const getPos = e => {
+        const r = canvas.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      };
+
+      canvas.addEventListener('mousedown', e => {
+        drawing = true;
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      });
+      canvas.addEventListener('mousemove', e => {
+        if (!drawing) return;
+        const p = getPos(e);
+        ctx.strokeStyle = c.querySelector('#paintColor').value;
+        ctx.lineWidth = c.querySelector('#paintSize').value;
+        ctx.lineCap = 'round';
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      });
+      window.addEventListener('mouseup', () => drawing = false);
+      c.querySelector('#paintClear').onclick = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height); };
+      c.querySelector('#paintSave').onclick = () => {
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = 'window13-paint.png';
+        a.click();
+      };
+    }
+
+    function openTerminal() {
+      const c = createWindow('terminal', 'Terminal', `
+        <div class="terminal" id="termOut">Window 13 terminal ready. Type <b>help</b>.</div>
+        <div class="row" style="margin-top:8px;">
+          <input id="termIn" placeholder="Command..." />
+          <button class="btn" id="termRun">Run</button>
+        </div>
+      `, { width: 560, height: 360 });
+      const out = c.querySelector('#termOut');
+      const run = () => {
+        const input = c.querySelector('#termIn');
+        const cmd = input.value.trim();
+        if (!cmd) return;
+        let res = '';
+        if (cmd === 'help') res = 'Commands: help, date, apps, clear, echo <text>, theme';
+        else if (cmd === 'date') res = new Date().toString();
+        else if (cmd === 'apps') res = apps.map(a => a.name).join(', ');
+        else if (cmd.startsWith('echo ')) res = cmd.slice(5);
+        else if (cmd === 'theme') res = `Current theme: ${state.theme}`;
+        else if (cmd === 'clear') { out.textContent = ''; input.value = ''; return; }
+        else res = `Command not found: ${cmd}`;
+        out.innerHTML += `\n$ ${cmd}\n${res}`;
+        out.scrollTop = out.scrollHeight;
+        input.value = '';
+      };
+      c.querySelector('#termRun').onclick = run;
+      c.querySelector('#termIn').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+    }
+
+    function openFiles() {
+      const c = createWindow('files', 'Files', `
+        <div class="row">
+          <input id="fileName" placeholder="new-file.txt" />
+          <button class="btn" id="fileCreate">Create</button>
+        </div>
+        <div class="file-list" id="fileList" style="margin-top:10px"></div>
+      `, { width: 400, height: 340 });
+
+      const render = () => {
+        const list = c.querySelector('#fileList');
+        list.innerHTML = '';
+        if (!state.files.length) list.innerHTML = '<div><span>📂 No files yet</span><span></span></div>';
+        state.files.forEach((f, i) => {
+          const row = document.createElement('div');
+          row.innerHTML = `<span>📄 ${f}</span><button class="btn" style="padding:4px 8px" data-i="${i}">Delete</button>`;
+          row.querySelector('button').onclick = () => {
+            state.files.splice(i, 1);
+            localStorage.setItem('w13_files', JSON.stringify(state.files));
+            render();
+          };
+          list.appendChild(row);
+        });
+      };
+
+      c.querySelector('#fileCreate').onclick = () => {
+        const name = c.querySelector('#fileName').value.trim();
+        if (!name) return;
+        state.files.push(name);
+        localStorage.setItem('w13_files', JSON.stringify(state.files));
+        c.querySelector('#fileName').value = '';
+        render();
+      };
+
+      render();
+    }
+
+    function openTodo() {
+      const c = createWindow('todo', 'To-Do', `
+        <div class="row">
+          <input id="todoInput" placeholder="New task" />
+          <button class="btn" id="todoAdd">Add</button>
+        </div>
+        <div id="todoList" style="margin-top:10px"></div>
+      `, { width: 400, height: 340 });
+
+      const render = () => {
+        const list = c.querySelector('#todoList');
+        list.innerHTML = '';
+        state.todos.forEach((t, i) => {
+          const row = document.createElement('div');
+          row.className = 'kpi';
+          row.style.marginBottom = '6px';
+          row.innerHTML = `
+            <div class="row" style="justify-content:space-between;align-items:center;">
+              <label style="display:flex;gap:8px;align-items:center;">
+                <input type="checkbox" ${t.done ? 'checked' : ''} data-i="${i}" style="width:auto" />
+                <span style="text-decoration:${t.done ? 'line-through':'none'}">${t.task}</span>
+              </label>
+              <button class="btn" data-del="${i}" style="padding:4px 8px">X</button>
+            </div>`;
+          row.querySelector('input').onchange = (e) => {
+            state.todos[i].done = e.target.checked;
+            save();
+            render();
+          };
+          row.querySelector('button').onclick = () => {
+            state.todos.splice(i,1); save(); render();
+          };
+          list.appendChild(row);
+        });
+      };
+
+      const save = () => localStorage.setItem('w13_todos', JSON.stringify(state.todos));
+      c.querySelector('#todoAdd').onclick = () => {
+        const input = c.querySelector('#todoInput');
+        const v = input.value.trim();
+        if (!v) return;
+        state.todos.push({ task:v, done:false });
+        input.value = ''; save(); render();
+      };
+      render();
+    }
+
+    function openWeather() {
+      const c = createWindow('weather', 'Weather', `
+        <div class="kpi">Location: <b id="wLoc">Unknown</b></div>
+        <div class="grid2" style="margin-top:8px;">
+          <div class="kpi">Temp: <b id="wTemp">--</b>°C</div>
+          <div class="kpi">Condition: <b id="wCond">--</b></div>
+        </div>
+        <p style="font-size:12px;color:var(--muted)">Demo weather generated from time/location for offline use.</p>
+      `, { width: 360, height: 240 });
+
+      const hour = new Date().getHours();
+      const temp = Math.round(16 + Math.sin(hour / 24 * Math.PI * 2) * 8);
+      const cond = hour < 6 || hour > 20 ? 'Clear Night' : (hour < 12 ? 'Sunny' : 'Partly Cloudy');
+      c.querySelector('#wTemp').textContent = temp;
+      c.querySelector('#wCond').textContent = cond;
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          p => c.querySelector('#wLoc').textContent = `${p.coords.latitude.toFixed(2)}, ${p.coords.longitude.toFixed(2)}`,
+          () => c.querySelector('#wLoc').textContent = 'Permission denied'
+        );
+      }
+    }
+
+    function openMusic() {
+      const c = createWindow('music', 'Music', `
+        <div class="kpi">Ambient beep synth (WebAudio)</div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="musicPlay">Play Tone</button>
+          <button class="btn" id="musicStop">Stop</button>
+        </div>
+      `, { width: 320, height: 190 });
+      let ctx, osc;
+      c.querySelector('#musicPlay').onclick = () => {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        if (osc) osc.stop();
+        osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 220 + Math.random() * 330;
+        gain.gain.value = 0.04;
+        osc.connect(gain).connect(ctx.destination);
+        osc.start();
+      };
+      c.querySelector('#musicStop').onclick = () => { if (osc) osc.stop(); osc = null; };
+    }
+
+    function openTimer() {
+      const c = createWindow('timer', 'Timer', `
+        <input id="timerSec" type="number" value="10" min="1" />
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="timerStart">Start</button>
+          <button class="btn" id="timerStop">Stop</button>
+        </div>
+        <div class="kpi" style="margin-top:8px;">Remaining: <b id="timerLeft">0</b>s</div>
+      `, { width: 320, height: 220 });
+
+      let t = null;
+      c.querySelector('#timerStart').onclick = () => {
+        let left = parseInt(c.querySelector('#timerSec').value, 10) || 0;
+        c.querySelector('#timerLeft').textContent = left;
+        clearInterval(t);
+        t = setInterval(() => {
+          left -= 1;
+          c.querySelector('#timerLeft').textContent = left;
+          if (left <= 0) {
+            clearInterval(t);
+            notify('Timer', 'Time is up!');
+          }
+        }, 1000);
+      };
+      c.querySelector('#timerStop').onclick = () => clearInterval(t);
+    }
+
+    function openSystem() {
+      const c = createWindow('sys', 'System Monitor', `
+        <div class="grid2">
+          <div class="kpi">CPU Load: <b id="cpu">--</b>%</div>
+          <div class="kpi">RAM Usage: <b id="ram">--</b>%</div>
+          <div class="kpi">Windows Open: <b id="winCount">0</b></div>
+          <div class="kpi">Uptime: <b id="uptime">0</b>s</div>
+        </div>
+      `, { width: 400, height: 240 });
+      const start = Date.now();
+      const tick = () => {
+        c.querySelector('#cpu').textContent = (15 + Math.random() * 55).toFixed(0);
+        c.querySelector('#ram').textContent = (25 + Math.random() * 60).toFixed(0);
+        c.querySelector('#winCount').textContent = Object.keys(state.windows).length;
+        c.querySelector('#uptime').textContent = ((Date.now() - start) / 1000).toFixed(0);
+      };
+      tick();
+      const it = setInterval(tick, 1000);
+      state.windows['sys'].el.querySelector('.close').addEventListener('click', () => clearInterval(it), { once: true });
+    }
+
+    function openCamera() {
+      const c = createWindow('camera', 'Camera FX', `
+        <video id="camVideo" autoplay playsinline style="width:100%;border-radius:10px;background:#000"></video>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="camStart">Start Camera</button>
+          <button class="btn" id="camStop">Stop</button>
+        </div>
+      `, { width: 460, height: 360 });
+      const video = c.querySelector('#camVideo');
+      let stream;
+      c.querySelector('#camStart').onclick = async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          video.srcObject = stream;
+        } catch {
+          alert('Camera unavailable or permission denied.');
+        }
+      };
+      c.querySelector('#camStop').onclick = () => {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+      };
+    }
+
+    init();
+  </script>
+</body>
+</html>
